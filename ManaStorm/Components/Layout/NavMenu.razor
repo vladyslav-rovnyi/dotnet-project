@@ -1,0 +1,100 @@
+﻿@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IAuthService AuthService
+@inject NavigationManager NavigationManager
+
+<nav class="navbar">
+    <a href="/" class="brand">
+        <img src="logo.PNG" class="logo" alt="Logo" />
+    </a>
+    <ul>
+                <li><a href="/profile" class="profile-button">
+                    <span>My Profile</span>
+                </a></li>
+                <li><a href="/cart">Shopping Cart</a></li>
+                <li><a href="/login" class="login-button">Log In</a></li>
+    </ul>
+</nav>
+
+<style>
+    .navbar {
+        width: 100%;
+        background: linear-gradient(135deg, #001f3f 0%, #003366 35%, #0055a4 100%);
+        padding: 1rem;
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1000;
+        box-shadow: 0 2px 15px rgba(0, 85, 255, 0.3);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-left: 1rem;
+        text-decoration: none;
+        cursor: pointer;
+        transition: transform 0.2s ease;
+    }
+
+    .brand:hover {
+        transform: scale(1.05);
+    }
+
+    .brand span {
+        color: #ffffff;
+        font-size: 1.5rem;
+        font-weight: bold;
+        text-shadow: 0 0 15px rgba(135, 206, 255, 0.8);
+    }
+
+    .navbar ul {
+        list-style-type: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        gap: 3rem;
+        margin-right: 1rem;
+    }
+
+    .navbar li a {
+        color: #e0f0ff;
+        text-decoration: none;
+        font-size: 1.2rem;
+        text-shadow: 0 0 10px rgba(135, 206, 255, 0.5);
+        transition: all 0.3s ease;
+    }
+
+    .navbar li a:hover {
+        color: #ffffff;
+        text-shadow: 0 0 15px rgba(135, 206, 255, 0.8);
+    }
+    
+    .logo {
+        width: 5rem;
+        height: 3rem;
+        object-fit: contain;
+    }
+    
+    .profile-button {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .profile-icon {
+        font-size: 1.2rem;
+    }
+</style>
+
+@code {
+    private async Task Logout()
+    {
+        await AuthService.Logout();
+        NavigationManager.NavigateTo("/login");
+    }
+}

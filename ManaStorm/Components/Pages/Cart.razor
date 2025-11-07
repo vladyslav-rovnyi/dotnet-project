@@ -1,0 +1,351 @@
+﻿@page "/cart"
+@using ManaStorm.Services
+@using ManaStorm.Models
+@using System.Text.Json
+@using ManaStorm.ModelsDTO
+@inject NavigationManager NavigationManager
+@inject IShoppingCartService ShoppingCartService
+@inject ILocalStorageService LocalStorageService
+@inject ICardService CardService
+@rendermode InteractiveServer
+
+<link href="cart.css?v=1.1" rel="stylesheet" />
+
+<div class="cart-container" lang="en">
+    <div class="cart-header">
+        <h2>Shopping Cart</h2>
+        <p>Manage your selected MTG cards</p>
+    </div>
+    @if (!_isLoaded)
+    {
+        <div class="loading">Loading cart...</div>
+    }
+    else
+    {
+        <div class="cart-layout">
+            <aside class="filter-sidebar">
+                <h3>Filters</h3>
+                <EditForm Model="@Filter" OnValidSubmit="ApplyFilters">
+                    <DataAnnotationsValidator />
+
+                    <div class="search-box">
+                        <InputText @bind-Value="Filter.SearchText"
+                                   placeholder="Search cards by name ..."
+                                   class="search-input" />
+                        <ValidationMessage For="@(() => Filter.SearchText)" class="validation-message" />
+                    </div>
+
+                    <div class="filter-group">
+                        <span>Colors</span>
+                        <div class="color-options">
+                            <div>
+                                <InputCheckbox @bind-Value="Filter.IsWhite" id="filter-white" />
+                                <label for="filter-white">White</label>
+                            </div>
+                            <div>
+                                <InputCheckbox @bind-Value="Filter.IsBlue" id="filter-blue" />
+                                <label for="filter-blue">Blue</label>
+                            </div>
+                            <div>
+                                <InputCheckbox @bind-Value="Filter.IsBlack" id="filter-black" />
+                                <label for="filter-black">Black</label>
+                            </div>
+                            <div>
+                                <InputCheckbox @bind-Value="Filter.IsRed" id="filter-red" />
+                                <label for="filter-red">Red</label>
+                            </div>
+                            <div>
+                                <InputCheckbox @bind-Value="Filter.IsGreen" id="filter-green" />
+                                <label for="filter-green">Green</label>
+                            </div>
+                            <div>
+                                <InputCheckbox @bind-Value="Filter.IsColorless" id="filter-colorless" />
+                                <label for="filter-colorless">Colorless</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="filter-group">
+                        <label for="filter-cardType">Card Type</label>
+                        <InputSelect @bind-Value="Filter.SelectedCardType" id="filter-cardType">
+                            <option value="">Any</option>
+                            @foreach (string cardType in Types)
+                            {
+                                <option value="@cardType">@cardType</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => Filter.SelectedCardType)" class="validation-message" />
+                    </div>
+                    <div class="filter-group">
+                        <label for="filter-rarity">Rarity</label>
+                        <InputSelect @bind-Value="Filter.SelectedRarity" id="filter-rarity">
+                            <option value="">Any</option>
+                            @foreach (string rarity in Rarities)
+                            {
+                                <option value="@rarity">@ShoppingCartService.GetRarityName(rarity)</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => Filter.SelectedRarity)" class="validation-message" />
+                    </div>
+
+                    <div class="filter-group">
+                        <label for="filter-artist">Artist</label>
+                        <InputSelect @bind-Value="Filter.Artist" id="filter-artist">
+                            <option value="">All Artists</option>
+                            @foreach (string artist in Artists)
+                            {
+                                <option value="@artist">@artist</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    
+                    <details class="advanced-filters">
+                        <summary>Advanced Filters</summary>
+                        <div>
+                            <div class="range-filter">
+                                <label for="filter-min-mana">Mana Value</label>
+                                <div class="range-inputs">
+                                    <InputNumber @bind-Value="Filter.MinManaValue" id="filter-min-mana" />
+                                    <span>to</span>
+                                    <InputNumber @bind-Value="Filter.MaxManaValue" id="filter-max-mana" />
+                                </div>
+                                <ValidationMessage For="@(() => Filter.MinManaValue)" class="validation-message" />
+                                <ValidationMessage For="@(() => Filter.MaxManaValue)" class="validation-message" />
+                            </div>
+
+                            <div class="range-filter">
+                                <label for="filter-min-power">Power</label>
+                                <div class="range-inputs">
+                                    <InputNumber @bind-Value="Filter.MinPower" id="filter-min-power" />
+                                    <span>to</span>
+                                    <InputNumber @bind-Value="Filter.MaxPower" id="filter-max-power" />
+                                </div>
+                                <ValidationMessage For="@(() => Filter.MinPower)" class="validation-message" />
+                                <ValidationMessage For="@(() => Filter.MaxPower)" class="validation-message" />
+                            </div>
+
+                            <div class="range-filter">
+                                <label for="filter-min-toughness">Toughness</label>
+                                <div class="range-inputs">
+                                    <InputNumber @bind-Value="Filter.MinToughness" id="filter-min-toughness" />
+                                    <span>to</span>
+                                    <InputNumber @bind-Value="Filter.MaxToughness" id="filter-max-toughness" />
+                                </div>
+                                <ValidationMessage For="@(() => Filter.MinToughness)" class="validation-message" />
+                                <ValidationMessage For="@(() => Filter.MaxToughness)" class="validation-message" />
+                            </div>
+                        </div>
+                    </details>
+
+                    <div class="filter-actions">
+                        <button type="submit">Apply</button>
+                        <button type="button" @onclick="ResetFilters">Reset</button>
+                    </div>
+                </EditForm>
+            </aside>
+
+            <main class="cart-content">
+                @if (_cartItems.Count == 0)
+                {
+                    <div class="empty-cart">
+                        <div class="empty-icon">🛒</div>
+                        <h3>Your cart is empty</h3>
+                        <p>Looks like you haven't added any cards to your cart yet.</p>
+                        <button @onclick="NavigateToHome">Start Shopping</button>
+                    </div>
+                }
+                else if (_filteredCartItems.Count == 0)
+                {
+                    <div class="no-results">
+                        <h3>No cards match your filter</h3>
+                        <button @onclick="ResetFilters">Reset Filters</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="cart-items">
+                        @foreach (CartItemDTO item in _filteredCartItems)
+                        {
+                            <div class="cart-item">
+                                <div class="item-image">
+                                    <img src="@item.OriginalImageUrl" alt="@item.CardName" />
+                                </div>
+                                <div class="item-info">
+                                    <h3>@item.CardName</h3>
+                                    <div class="item-details">
+                                        @if (!string.IsNullOrEmpty(item.Colors))
+                                        {
+                                            <span>Colors: @item.Colors</span>
+                                        }
+                                        else
+                                        {
+                                            <span>Color:</span>
+                                        }
+                                        <span>Type: @item.TypeLine</span>
+                                        <span>Rarity: @ShoppingCartService.GetRarityName(item.Rarity)</span>
+                                        <span>Artist: @item.Artist</span>
+                                        <span>Mana Value: @item.ManaValue</span>
+                                        <span>Power: @item.Power</span>
+                                        <span>Toughness: @item.Toughness</span>
+                                        
+                                    </div>
+                                </div>
+                                <button @onclick="() => RemoveFromCart(item.CardId)" class="remove-btn" aria-label="Remove @item.CardName from cart">×</button>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="cart-summary">
+                        <div class="total">
+                            <span>Total Cards:</span>
+                            <span>@_filteredCartItems.Count()</span>
+                        </div>
+
+                        <div class="cart-actions">
+                            <button @onclick="NavigateToHome" class="btn-secondary">Continue Shopping</button>
+                            <button @onclick="CheckoutAsync" class="btn-primary">Proceed to Checkout</button>
+                        </div>
+                    </div>
+                }
+            </main>
+        </div>
+        
+        @if (_showPurchaseComplete)
+        {
+            <div class="purchase-overlay">
+                <div class="purchase-complete">
+                    <h2>Purchase Complete!</h2>
+                    <p>Thank you for your order.</p>
+                    <button @onclick="NavigateToHome" class="btn-primary">Continue Shopping</button>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<CartItemDTO> _cartItems = new List<CartItemDTO>();
+    private List<CartItemDTO> _filteredCartItems = new List<CartItemDTO>();
+    private CardFilter Filter { get; set; } = new CardFilter();
+    private const string CartFilterStorageKey = "manastorm-cart-cardfilter";
+    private bool _isLoaded = false;
+    private List<string> Rarities { get; set; } = new();
+    private List<string> Artists { get; set; } = new();
+    private List<string> Types { get; set; } = new();
+    private bool _showPurchaseComplete = false;
+    
+    protected override async Task OnInitializedAsync()
+    {
+        ShoppingCartService.OnCartUpdated += HandleCartUpdated;
+        
+        await InitializeRaritiesAsync();
+        Types = await CardService.GetCardTypesAsync();
+        Artists = await CardService.GetCardArtistsAsync();
+
+        await LoadCartAsync();
+        await LoadSavedFiltersAsync();
+        
+        ApplyFiltersInternal();
+        _isLoaded = true;
+    }
+    private async Task InitializeRaritiesAsync()
+    {
+        Rarities = await CardService.GetCardRaritiesAsync();
+    }
+
+    private async void HandleCartUpdated()
+    {
+        await InvokeAsync(async () =>
+        {
+            await LoadCartAsync();
+            ApplyFiltersInternal();
+            StateHasChanged();
+        });
+    }
+    private async Task LoadCartAsync()
+    {
+        _cartItems = await ShoppingCartService.GetCartItemsAsync();
+    }
+
+    private async Task RemoveFromCart(long cardId)
+    {
+        await ShoppingCartService.RemoveFromCartAsync(cardId);
+        await LoadCartAsync();
+        ApplyFiltersInternal();
+    }
+
+    private async Task CheckoutAsync()
+    {
+        _isLoaded = false;
+        StateHasChanged();
+    
+        try {
+            await Task.Delay(1000);
+            
+            await ShoppingCartService.ClearCartAsync();
+            
+            _cartItems.Clear();
+            _filteredCartItems.Clear();
+            
+            _showPurchaseComplete = true;
+        }
+        finally {
+            _isLoaded = true;
+            StateHasChanged();
+        }
+    }
+
+    
+    private void NavigateToHome()
+    {
+        NavigationManager.NavigateTo("/");
+    }
+
+    private async Task ApplyFilters()
+    {
+        await SaveFiltersToLocalStorageAsync();
+        ApplyFiltersInternal();
+    }
+
+    private void ApplyFiltersInternal()
+    {
+        _filteredCartItems = ShoppingCartService.ApplyFilters(_cartItems, Filter);
+    }
+
+    private async Task SaveFiltersToLocalStorageAsync()
+    {
+        try
+        {
+            string filterJson = JsonSerializer.Serialize(Filter);
+            await LocalStorageService.SetItemAsStringAsync(CartFilterStorageKey, filterJson);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error saving cart filters to local storage: {ex.Message}");
+        }
+    }
+
+    private async Task LoadSavedFiltersAsync()
+    {
+        try
+        {
+            string filterJson = await LocalStorageService.GetItemAsStringAsync(CartFilterStorageKey);
+            if (!string.IsNullOrEmpty(filterJson))
+            {
+                Filter = JsonSerializer.Deserialize<CardFilter>(filterJson) ?? new CardFilter();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading cart filters from local storage: {ex.Message}");
+            Filter = new CardFilter();
+        }
+    }
+
+    private async Task ResetFilters()
+    {
+        Filter = new CardFilter();
+        await SaveFiltersToLocalStorageAsync();
+        ApplyFiltersInternal();
+    }
+}

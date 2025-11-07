@@ -1,0 +1,359 @@
+﻿@page "/"
+@using ManaStorm.Models
+@using ManaStorm.ModelsDTO
+@using System.ComponentModel.DataAnnotations
+@using System.Text.Json
+@inject NavigationManager NavigationManager
+@inject ManaStorm.Services.ICardService CardService
+@inject ManaStorm.Services.ILocalStorageService LocalStorageService
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<link href="home.css" rel="stylesheet" />
+
+<div class="mtg-container">
+    <div class="header">
+        <h2>MTG Card Collection</h2>
+        <p>Explore Magic: The Gathering cards</p>
+    </div>
+
+    <EditForm Model="@Filter" OnValidSubmit="ApplyFilters">
+        <DataAnnotationsValidator />
+
+        <div class="search-section">
+            <div class="search-bar">
+                <InputText @bind-Value="Filter.SearchText"
+                           placeholder="Search cards by name ..."
+                           class="search-input" />
+                <ValidationMessage For="@(() => Filter.SearchText)" class="validation-message" />
+            </div>
+
+            <div class="filters">
+                <div class="filter-group">
+                    <h4>Card Colors</h4>
+                    <div class="color-filters">
+                        <label><InputCheckbox @bind-Value="Filter.IsWhite" @onchange="ApplyFilters" /> White</label>
+                        <label><InputCheckbox @bind-Value="Filter.IsBlue" @onchange="ApplyFilters" /> Blue</label>
+                        <label><InputCheckbox @bind-Value="Filter.IsBlack" @onchange="ApplyFilters" /> Black</label>
+                        <label><InputCheckbox @bind-Value="Filter.IsRed" @onchange="ApplyFilters" /> Red</label>
+                        <label><InputCheckbox @bind-Value="Filter.IsGreen" @onchange="ApplyFilters" /> Green</label>
+                        <label><InputCheckbox @bind-Value="Filter.IsColorless" @onchange="ApplyFilters" /> Colorless</label>
+                    </div>
+                </div>
+
+                <div class="filter-group">
+                    <h4>Card Type</h4>
+                    <InputSelect @bind-Value="Filter.SelectedCardType" @onchange="ApplyFilters" class="form-select">
+                        <option value="">All Types</option>
+                        @foreach (string type in Types)
+                        {
+                            <option value="@type">@type</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div class="filter-group">
+                    <h4>Rarity</h4>
+                    <InputSelect @bind-Value="Filter.SelectedRarity" @onchange="ApplyFilters" class="form-select">
+                        <option value="">All Rarities</option>
+                        @foreach (string rarity in Rarities)
+                        {
+                            <option value="@rarity">
+                                @(RarityNames.TryGetValue(rarity, out var fullName) ? fullName : rarity)
+                            </option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div class="filter-group">
+                    <h4>Artist</h4>
+                    <InputSelect @bind-Value="Filter.Artist" @onchange="ApplyFilters" class="form-select">
+                        <option value="">All Artists</option>
+                        @foreach (string artist in Artists)
+                        {
+                            <option value="@artist">@artist</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div class="filter-group">
+                    <h4>Mana Value</h4>
+                    <div class="number-filter">
+                        <InputNumber @bind-Value="Filter.MinManaValue" @onchange="ApplyFilters" class="number-input" />
+                        <span>to</span>
+                        <InputNumber @bind-Value="Filter.MaxManaValue" @onchange="ApplyFilters" class="number-input" />
+                    </div>
+                    <ValidationMessage For="@(() => Filter.MinManaValue)" class="validation-message" />
+                    <ValidationMessage For="@(() => Filter.MaxManaValue)" class="validation-message" />
+                </div>
+
+                <div class="filter-group">
+                    <h4>Power</h4>
+                    <div class="number-filter">
+                        <InputNumber @bind-Value="Filter.MinPower" @onchange="ApplyFilters" class="number-input" />
+                        <span>to</span>
+                        <InputNumber @bind-Value="Filter.MaxPower" @onchange="ApplyFilters" class="number-input" />
+                    </div>
+                    <ValidationMessage For="@(() => Filter.MinPower)" class="validation-message" />
+                    <ValidationMessage For="@(() => Filter.MaxPower)" class="validation-message" />
+                </div>
+
+                <div class="filter-group">
+                    <h4>Toughness</h4>
+                    <div class="number-filter">
+                        <InputNumber @bind-Value="Filter.MinToughness" @onchange="ApplyFilters" class="number-input" />
+                        <span>to</span>
+                        <InputNumber @bind-Value="Filter.MaxToughness" @onchange="ApplyFilters" class="number-input" />
+                    </div>
+                    <ValidationMessage For="@(() => Filter.MinToughness)" class="validation-message" />
+                    <ValidationMessage For="@(() => Filter.MaxToughness)" class="validation-message" />
+                </div>
+            </div>
+
+            <button type="button" class="reset-filters-btn" @onclick="ResetFilters">Reset</button>
+            <button type="submit" class="apply-filters-btn">Apply Filters</button>
+        </div>
+    </EditForm>
+
+    <div class="results-section">
+        <h3>Search Results</h3>
+        <p>Found @TotalCardCount cards</p>
+
+        <div class="card-results">
+            @if (IsLoading)
+            {
+                @for (int i = 0; i < 6; i++)
+                {
+                    <div class="card-item">
+                        <div class="card-skeleton">
+                            <div class="skeleton-title"></div>
+                            <div class="skeleton-type"></div>
+                            <div class="skeleton-text"></div>
+                            <div class="skeleton-text"></div>
+                            <div class="skeleton-text"></div>
+                        </div>
+                    </div>
+                }
+            }
+            else
+            {
+                @foreach (CardDTO card in Cards)
+                {
+                    <div class="card-item" @onclick="() => NavigateToCardDetails(card.Id)">
+                        <div class="card-image">
+                            @if (!string.IsNullOrEmpty(card.OriginalImageUrl))
+                            {
+                                <img src="@card.OriginalImageUrl" alt="@card.Name" loading="lazy" />
+                            }
+                            else
+                            {
+                                <div class="no-image">No Image</div>
+                            }
+                        </div>
+                        <div class="card-content">
+                            <h4 class="card-title">@card.Name</h4>
+                            <div class="card-type">@card.Type</div>
+                            <div class="card-text">@card.Text</div>
+                            @if (!string.IsNullOrEmpty(card.Power) || !string.IsNullOrEmpty(card.Toughness))
+                            {
+                                <div class="card-stats">@card.Power/@card.Toughness</div>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+
+        <div class="pagination">
+            <button type="button" class="page-btn" @onclick="PreviousPage"
+                    disabled="@(CurrentPage <= 1 || IsLoading || TotalCardCount == 0)">Previous</button>
+            <span class="page-indicator">
+        Page @(TotalCardCount > 0 ? CurrentPage : 0) of @(TotalCardCount > 0 ? TotalPages : 0)
+    </span>
+            <button type="button" class="page-btn" @onclick="NextPage"
+                    disabled="@(CurrentPage >= TotalPages || IsLoading || TotalCardCount == 0)">Next</button>
+        </div>
+    </div>
+
+    @if (IsLoading)
+    {
+        <div class="loading-overlay">
+            <div class="spinner"></div>
+        </div>
+    }
+</div>
+
+@code {
+    private const string FilterStorageKey = "mtg_card_search_filters";
+    private const string PageStorageKey = "mtg_card_search_page";
+    
+    private CardFilter Filter { get; set; } = new CardFilter();
+    private List<CardDTO> Cards { get; set; } = new List<CardDTO>();
+    private List<string> Rarities { get; set; } = new();
+    private List<string> Types { get; set; } = new();
+    private List<string> Artists { get; set; } = new();
+    private bool IsLoading { get; set; } = false;
+
+    private int CurrentPage { get; set; } = 1;
+    private int TotalPages { get; set; } = 1;
+    private int PageSize { get; set; } = 20;
+    private int TotalCardCount { get; set; } = 0;
+    
+    private CancellationTokenSource _searchDebounceTokenSource = new CancellationTokenSource();
+    private const int DebounceDelay = 400;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Rarities = await CardService.GetCardRaritiesAsync();
+        Types = await CardService.GetCardTypesAsync();
+        Artists = await CardService.GetCardArtistsAsync();
+        
+        await LoadSavedFiltersAsync();
+        
+        await LoadCardsAsync();
+    }
+
+    private async Task HandleSearchInput(ChangeEventArgs args)
+    {
+        Filter.SearchText = args.Value?.ToString() ?? "";
+
+        try {
+            _searchDebounceTokenSource.Cancel();
+            _searchDebounceTokenSource = new CancellationTokenSource();
+            await Task.Delay(DebounceDelay, _searchDebounceTokenSource.Token);
+            await ApplyFilters();
+        }
+        catch (TaskCanceledException) {
+        }
+    }
+
+    private async Task ApplyFilters()
+    {
+        CurrentPage = 1;
+        await SaveFiltersToLocalStorageAsync();
+        await LoadCardsAsync();
+    }
+
+    private async Task LoadCardsAsync()
+    {
+        try
+        {
+            IsLoading = true;
+            StateHasChanged();
+
+            CardSearchResultDTO result = await CardService.GetCardsAsync(
+                pageSize: PageSize,
+                pageNumber: CurrentPage,
+                searchText: Filter.SearchText,
+                cardType: Filter.SelectedCardType,
+                rarity: Filter.SelectedRarity,
+                isWhite: Filter.IsWhite,
+                isBlue: Filter.IsBlue,
+                isBlack: Filter.IsBlack,
+                isRed: Filter.IsRed,
+                isGreen: Filter.IsGreen,
+                isColorless: Filter.IsColorless,
+                minManaValue: Filter.MinManaValue,
+                maxManaValue: Filter.MaxManaValue,
+                minPower: Filter.MinPower,
+                maxPower: Filter.MaxPower,
+                minToughness: Filter.MinToughness,
+                maxToughness: Filter.MaxToughness,
+                artist: Filter.Artist);
+
+            Cards = result.Cards;
+            TotalPages = result.TotalPages;
+            TotalCardCount = result.TotalCards;
+            
+            await LocalStorageService.SetItemAsStringAsync(PageStorageKey, CurrentPage.ToString());
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error in LoadCardsAsync: {ex.Message}");
+            Cards = new List<CardDTO>();
+            TotalPages = 1;
+        }
+        finally
+        {
+            IsLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task NextPage()
+    {
+        if (CurrentPage < TotalPages && !IsLoading)
+        {
+            CurrentPage++;
+            await LoadCardsAsync();
+        }
+    }
+
+    private async Task PreviousPage()
+    {
+        if (CurrentPage > 1 && !IsLoading)
+        {
+            CurrentPage--;
+            await LoadCardsAsync();
+        }
+    }
+
+    private async Task ResetFilters()
+    {
+        Filter = new CardFilter();
+        CurrentPage = 1;
+        await SaveFiltersToLocalStorageAsync();
+        await LoadCardsAsync();
+    }
+
+    private void NavigateToCardDetails(long cardId)
+    {
+        NavigationManager.NavigateTo($"/card-details/{cardId}");
+    }
+    
+    private async Task SaveFiltersToLocalStorageAsync()
+    {
+        try
+        {
+            string filterJson = JsonSerializer.Serialize(Filter);
+            await LocalStorageService.SetItemAsStringAsync(FilterStorageKey, filterJson);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error saving filters to local storage: {ex.Message}");
+        }
+    }
+    
+    private async Task LoadSavedFiltersAsync()
+    {
+        try
+        {
+            string filterJson = await LocalStorageService.GetItemAsStringAsync(FilterStorageKey);
+            if (!string.IsNullOrEmpty(filterJson))
+            {
+                Filter = JsonSerializer.Deserialize<CardFilter>(filterJson) ?? new CardFilter();
+            }
+            
+            string pageStr = await LocalStorageService.GetItemAsStringAsync(PageStorageKey);
+            if (!string.IsNullOrEmpty(pageStr) && int.TryParse(pageStr, out int savedPage))
+            {
+                CurrentPage = savedPage;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading filters from local storage: {ex.Message}");
+            Filter = new CardFilter();
+        }
+    }
+    
+    private Dictionary<string, string> RarityNames { get; } = new Dictionary<string, string>
+    {
+        { "C", "Common" },
+        { "U", "Uncommon" },
+        { "R", "Rare" },
+        { "M", "Mythic" },
+        { "S", "Special" },
+        { "B", "Bonus" }
+    };
+}

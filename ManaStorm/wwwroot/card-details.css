@@ -1,0 +1,103 @@
+:root {
+    --primary-gradient: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+    --secondary-gradient: linear-gradient(135deg, #2980b9 0%, #6dd5fa 100%);
+    --accent-color: #4facfe;
+    --text-color: #333;
+    --light-text: #fff;
+    --border-color: #ddd;
+    --card-bg: #fff;
+    --hover-color: #f0f8ff;
+}
+
+.card-details-container {
+    max-width: 800px;
+    margin: 2rem auto;
+    padding: 1rem;
+    background: var(--card-bg);
+    border-radius: 0.5rem;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1);
+}
+
+.card-header {
+    text-align: center;
+    margin-bottom: 1rem;
+}
+
+.card-content {
+    display: flex;
+    gap: 1rem;
+}
+
+.card-image img {
+    max-width: 100%;
+    border-radius: 0.5rem;
+}
+
+.card-info {
+    flex: 1;
+}
+
+.card-info h3 {
+    margin-top: 0;
+    color: var(--accent-color);
+}
+
+.card-info p {
+    margin: 0.5rem 0;
+    color: var(--text-color);
+}
+
+.card-info span {
+    font-weight: bold;
+}
+
+.card-actions {
+    text-align: center;
+    margin-top: 1rem;
+}
+
+button {
+    padding: 0.75rem 1.5rem;
+    background: var(--primary-gradient) !important;
+    color: var(--light-text) !important;
+    border: none !important;
+    border-radius: 0.25rem !important;
+    font-size: 1rem;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.3s ease;
+    display: inline-block;
+    text-align: center;
+}
+
+button.btn-cart {
+    margin-top: 0;
+}
+
+button:hover {
+    background: var(--secondary-gradient) !important;
+    transform: translateY(-0.125rem);
+}
+
+.card-image {
+    width: 12.5rem; 
+    height: 17.5rem; 
+    background: var(--secondary-gradient);
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+}
+
+.card-image img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+}
+
+.card-image img:not([src]),
+.card-image img[src=""] {
+    display: none;
+}

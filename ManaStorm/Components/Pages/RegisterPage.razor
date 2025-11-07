@@ -1,0 +1,123 @@
+﻿@page "/register"
+@layout EmptyLayout
+@using ManaStorm.Components.Layout
+@using ManaStorm.Models
+@using ManaStorm.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@inject NavigationManager NavigationManager
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IAuthService AuthService
+@inject ILocalStorageService LocalStorage
+@rendermode InteractiveServer
+
+<link href="RegisterPage.css" rel="stylesheet" />
+
+<PageTitle>Register - ManaStorm</PageTitle>
+
+<div class="register-container">
+    <div class="register-card">
+        <div class="register-header">
+            <h2>Create Your Account</h2>
+            <p>Join ManaStorm to start your collection</p>
+        </div>
+
+        <div class="register-form">
+            <EditForm Model="_register" OnValidSubmit="HandleRegister" FormName="registerForm">
+                <DataAnnotationsValidator />
+
+                @if (!string.IsNullOrEmpty(_errorMessage))
+                {
+                    <div class="alert alert-danger">
+                        @_errorMessage
+                    </div>
+                }
+
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <InputText id="username" @bind-Value="_register.Username" class="form-control" />
+                    <ValidationMessage For="@(() => _register.Username)" />
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <InputText id="email" type="email" @bind-Value="_register.Email" class="form-control" />
+                    <ValidationMessage For="@(() => _register.Email)" />
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <InputText id="password" type="password" @bind-Value="_register.Password" class="form-control" />
+                    <ValidationMessage For="@(() => _register.Password)" />
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmPassword">Confirm Password</label>
+                    <InputText id="confirmPassword" type="password" @bind-Value="_register.ConfirmPassword" class="form-control" />
+                    <ValidationMessage For="@(() => _register.ConfirmPassword)" />
+                </div>
+
+                <div class="form-group">
+                    <button type="submit" class="btn-register" disabled="@_isProcessing">
+                        @if (_isProcessing)
+                        {
+                            <span>Processing...</span>
+                        }
+                        else
+                        {
+                            <span>Register</span>
+                        }
+                    </button>
+                </div>
+
+                <div class="additional-options">
+                    Already have an account? <a href="login">Login here</a>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private Register _register = new Register();
+    private string _errorMessage = string.Empty;
+    private bool _isProcessing = false;
+
+    private async Task HandleRegister()
+    {
+        try
+        {
+            _isProcessing = true;
+            _errorMessage = string.Empty;
+
+            AuthResult result = await AuthService.Register(
+                _register.Username,
+                _register.Email,
+                _register.Password);
+
+            if (result.Success)
+            {
+                await LocalStorage.SetItemAsStringAsync("authToken", result.Token);
+
+                await LocalStorage.SetItemAsStringAsync("authTokenExpiration",
+                    DateTime.Now.AddHours(1).ToString("o"));
+
+                await ((CustomAuthStateProvider)AuthStateProvider).NotifyUserAuthentication(result.Token);
+
+                NavigationManager.NavigateTo("/");
+            }
+            else
+            {
+                _errorMessage = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "An error occurred during registration. Please try again.";
+            Console.WriteLine($"Registration error: {ex.Message}");
+        }
+        finally
+        {
+            _isProcessing = false;
+        }
+    }
+}

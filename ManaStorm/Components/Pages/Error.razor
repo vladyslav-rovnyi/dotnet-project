@@ -1,0 +1,63 @@
+﻿@page "/Error"
+@using System.Diagnostics
+@inject NavigationManager NavigationManager
+@rendermode InteractiveServer
+
+<PageTitle>Error - ManaStorm</PageTitle>
+
+<link href="error.css" rel="stylesheet" />
+
+<div class="mtg-container error-container">
+    <div class="header">
+        <h2>Oops! An Error Occurred</h2>
+        <p>Something went wrong while processing your request</p>
+    </div>
+
+    <div class="error-content">
+        <div class="error-card">
+            <div class="error-icon">
+                <i class="oi oi-warning" aria-hidden="true"></i>
+            </div>
+            
+            <div class="error-details">
+                <h3>Error Details</h3>
+                
+                @if (ShowRequestId)
+                {
+                    <div class="request-id">
+                        <strong>Request ID:</strong> <code>@RequestId</code>
+                    </div>
+                }
+                
+                <div class="error-message">
+                    <p>The server encountered an issue while processing your request. This could be temporary or may require further attention.</p>
+                </div>
+                
+                <div class="error-actions">
+                    <button class="action-btn primary-btn" @onclick="GoToHomePage">Return to Home</button>
+                    <button class="action-btn secondary-btn" @onclick="ReloadPage">Try Again</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+
+    private void GoToHomePage()
+    {
+        NavigationManager.NavigateTo("/");
+    }
+
+    private void ReloadPage()
+    {
+        NavigationManager.NavigateTo(NavigationManager.Uri, forceLoad: true);
+    }
+}

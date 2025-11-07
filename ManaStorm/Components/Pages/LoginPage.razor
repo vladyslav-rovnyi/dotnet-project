@@ -1,0 +1,110 @@
+﻿@page "/login"
+@layout EmptyLayout
+@using ManaStorm.Components.Layout
+@using ManaStorm.Models
+@using ManaStorm.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@inject NavigationManager NavigationManager
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IAuthService AuthService
+@inject ILocalStorageService LocalStorage
+@rendermode InteractiveServer
+
+<link href="LoginPage.css" rel="stylesheet" />
+
+<PageTitle>Login - ManaStorm</PageTitle>
+
+<div class="login-container">
+    <div class="login-card">
+        <div class="login-header">
+            <h2>Welcome Back</h2>
+            <p>Login to your ManaStorm account</p>
+        </div>
+
+        <div class="login-form">
+            <EditForm Model="_login" OnValidSubmit="HandleLogin" FormName="loginForm">
+                <DataAnnotationsValidator />
+
+                @if (!string.IsNullOrEmpty(_errorMessage))
+                {
+                    <div class="alert alert-danger">
+                        @_errorMessage
+                    </div>
+                }
+
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <InputText id="username" @bind-Value="_login.Username" class="form-control" />
+                    <ValidationMessage For="@(() => _login.Username)" />
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <InputText id="password" type="password" @bind-Value="_login.Password" class="form-control" />
+                    <ValidationMessage For="@(() => _login.Password)" />
+                </div>
+
+                <div class="form-group">
+                    <button type="submit" class="btn-login" disabled="@_isProcessing">
+                        @if (_isProcessing)
+                        {
+                            <span>Processing...</span>
+                        }
+                        else
+                        {
+                            <span>Login</span>
+                        }
+                    </button>
+                </div>
+
+                <div class="additional-options">
+                    Don't have an account? <a href="register">Register here</a>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private Login _login = new Login();
+    private string _errorMessage = string.Empty;
+    private bool _isProcessing = false;
+
+    private async Task HandleLogin()
+    {
+        try
+        {
+            _isProcessing = true;
+            _errorMessage = string.Empty;
+
+            AuthResult result = await AuthService.Login(_login.Username, _login.Password);
+
+            if (result.Success)
+            {
+                await LocalStorage.SetItemAsStringAsync("authToken", result.Token);
+                
+                await LocalStorage.SetItemAsStringAsync("authTokenExpiration", 
+                    DateTime.Now.AddHours(1).ToString("o"));
+
+                await ((CustomAuthStateProvider)AuthStateProvider).NotifyUserAuthentication(result.Token);
+                
+                await Task.Delay(100);
+                
+                NavigationManager.NavigateTo("/", true);
+            }
+            else
+            {
+                _errorMessage = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "An error occurred during login. Please try again.";
+            Console.WriteLine($"Login error: {ex.Message}");
+        }
+        finally
+        {
+            _isProcessing = false;
+        }
+    }
+}

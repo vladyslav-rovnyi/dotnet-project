@@ -1,0 +1,263 @@
+﻿@page "/profile"
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Authorization
+@using System.Security.Claims
+@using ManaStorm.Models
+@using ManaStorm.Data
+@using System.Threading.Tasks
+@using ManaStorm.ModelsDTO
+@using ManaStorm.Services
+@inject AuthenticationStateProvider AuthStateProvider
+@inject MyDbContext DbContext
+@inject NavigationManager NavigationManager
+@inject IAuthService AuthService
+@rendermode InteractiveServer
+
+<PageTitle>My Profile - ManaStorm</PageTitle>
+
+<div class="profile-container">
+    <div class="profile-card">
+        <div class="profile-header">
+            <h2>My Profile</h2>
+            <p>View and manage your account information</p>
+        </div>
+
+        <div class="profile-content">
+            @if (_isLoading)
+            {
+                <div class="loading">Loading profile information...</div>
+            }
+            else if (!_isAuthenticated)
+            {
+                <div class="error-message">
+                    You are not logged in. Please log in to view your profile.
+                </div>
+            }
+            else if (user != null)
+            {
+                <div class="user-info">
+                    <div class="info-section">
+                        <h3>Account Information</h3>
+                        <div class="info-row">
+                            <span class="info-label">Username</span>
+                            <span class="info-value">@user.Username</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Email</span>
+                            <span class="info-value">@user.Email</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Account Created</span>
+                            <span class="info-value">@(user.CreatedAt?.ToString("MMMM d, yyyy") ?? "N/A")</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="profile-actions">
+                    <button @onclick="NavigateToCart" class="btn-action">View Cart</button>
+                    <button @onclick="Logout" class="btn-action" style="margin-left:1rem;">Log Out</button>
+                </div>
+            }
+            else
+            {
+                <div class="error-message">
+                    Unable to load profile information. Please try again later.
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+    .profile-container {
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        min-height: 100vh;
+        padding: 1rem;
+    }
+
+    .profile-card {
+        width: 100%;
+        max-width: 40rem;
+        background-color: rgba(255, 255, 255, 0.95);
+        border-radius: 0.5rem;
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.2);
+        overflow: hidden;
+        transition: transform 0.3s ease;
+        margin-top: 2rem;
+    }
+
+    .profile-header {
+        background: linear-gradient(90deg, #2b5876 0%, #4e4376 100%);
+        color: white;
+        padding: 1.5rem;
+        text-align: center;
+    }
+
+    .profile-header h2 {
+        margin: 0;
+        font-size: 1.8rem;
+        font-weight: 600;
+    }
+
+    .profile-header p {
+        margin: 0.5rem 0 0;
+        opacity: 0.8;
+        font-size: 0.9rem;
+    }
+
+    .profile-content {
+        padding: 1.5rem;
+        color: #333;
+    }
+
+    .loading {
+        text-align: center;
+        padding: 2rem;
+        color: #666;
+    }
+
+    .user-info {
+        margin-bottom: 2rem;
+    }
+
+    .info-section {
+        margin-bottom: 1.5rem;
+    }
+
+    .info-section h3 {
+        margin-top: 0;
+        margin-bottom: 1rem;
+        font-size: 1.2rem;
+        color: #2b5876;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 0.5rem;
+    }
+
+    .info-row {
+        display: flex;
+        margin-bottom: 0.75rem;
+    }
+
+    .info-label {
+        flex: 0 0 40%;
+        font-weight: 500;
+        color: #555;
+    }
+
+    .info-value {
+        flex: 0 0 60%;
+    }
+
+    .profile-actions {
+        display: flex;
+        justify-content: center;
+        gap: 1rem;
+        margin-top: 1.5rem;
+    }
+
+    .btn-action {
+        padding: 0.75rem 1.5rem;
+        background: linear-gradient(90deg, #2b5876 0%, #4e4376 100%);
+        color: white;
+        border: none;
+        border-radius: 0.25rem;
+        font-size: 1rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+
+    .btn-action:hover {
+        background: linear-gradient(90deg, #1a3c5a 0%, #3a325b 100%);
+        transform: translateY(-0.125rem);
+    }
+
+    .error-message {
+        text-align: center;
+        padding: 1.5rem;
+        color: #721c24;
+        background-color: #f8d7da;
+        border-radius: 0.25rem;
+    }
+</style>
+
+@code {
+    private UserDTO user;
+    private bool _isLoading = true;
+    private bool _isAuthenticated = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            AuthenticationState authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            ClaimsPrincipal userClaims = authState.User;
+
+            _isAuthenticated = userClaims.Identity?.IsAuthenticated ?? false;
+
+            if (_isAuthenticated)
+            {
+                Claim? userIdClaim = userClaims.FindFirst(ClaimTypes.NameIdentifier) ?? userClaims.FindFirst("sub");
+                if (userIdClaim != null && int.TryParse(userIdClaim.Value, out int userId))
+                {
+                    User? userEntity = await DbContext.Users.FindAsync(userId);
+                    if (userEntity != null)
+                    {
+                        user = new UserDTO
+                        {
+                            Id = userEntity.Id,
+                            Username = userEntity.Username,
+                            Email = userEntity.Email,
+                            CreatedAt = userEntity.CreatedAt
+                        };
+                    }
+                }
+                else
+                {
+                    string? username = userClaims.FindFirst(ClaimTypes.Name)?.Value;
+                    if (username == "admin")
+                    {
+                        user = new UserDTO
+                        {
+                            Id = 0,
+                            Username = "admin",
+                            Email = userClaims.FindFirst(ClaimTypes.Email)?.Value ?? "admin@example.com",
+                            CreatedAt = DateTime.Now
+                        };
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading profile: {ex.Message}");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void NavigateToCart()
+    {
+        NavigationManager.NavigateTo("/cart");
+    }
+
+    private async Task Logout()
+    {
+        try
+        {
+            await AuthService.Logout();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error during logout: {ex.Message}");
+        }
+        finally
+        {
+            NavigationManager.NavigateTo("/login", forceLoad: true);
+        }
+    }
+}

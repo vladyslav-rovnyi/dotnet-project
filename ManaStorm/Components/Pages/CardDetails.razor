@@ -1,0 +1,121 @@
+﻿@page "/card-details/{CardId:long}"
+@using ManaStorm.Models
+@using ManaStorm.ModelsDTO
+@using ManaStorm.Services
+@inject NavigationManager NavigationManager
+@inject ICardService CardService
+@inject ShoppingCartService CartService
+@rendermode InteractiveServer
+
+<link href="card-details.css?v=1.1" rel="stylesheet" />
+
+<div class="card-details-container">
+    <div class="card-header">
+        <h2>Card Details</h2>
+    </div>
+    
+    @if (_card != null)
+    {
+        <div class="card-content">
+            <div class="card-image">
+                <img src="@_card.OriginalImageUrl" alt="Card Image"/>
+            </div>
+            <div class="card-info">
+                <h3>@_card.Name</h3>
+                <p>Type: <span>@_card.Type</span></p>
+                <p>Rarity: <span>@_card.RarityCode</span></p>
+                <p>Color: <span>@_card.Color</span></p>
+                <p>Mana Value: <span>@_card.ManaCost</span></p>
+                <p>Artist: <span>@_card.Artist</span></p>
+                @if (!string.IsNullOrEmpty(_card.Power))
+                {
+                    <p>Power: <span>@_card.Power</span></p>
+                }
+                @if (!string.IsNullOrEmpty(_card.Toughness))
+                {
+                    <p>Toughness: <span>@_card.Toughness</span></p>
+                }
+                @if (!string.IsNullOrEmpty(_card.Text))
+                {
+                    <p>Description: <span>@_card.Text</span></p>
+                }
+            </div>
+        </div>
+    }
+    <div class="card-actions">
+        <button class="btn-back" @onclick="GoBack">Back to Collection</button>
+        <button class="btn-cart" @onclick="AddToCart">Add to Shopping Cart</button>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public long CardId { get; set; }
+
+    private CardDTO _card { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCardDetailsAsync();
+    }
+
+    private async Task LoadCardDetailsAsync()
+    {
+        try
+        {
+            _card = await CardService.GetCardByIdAsync(CardId);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading card details: {ex.Message}");
+        }
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("/");
+    }
+    private async Task AddToCart()
+    {
+        if (_card != null)
+        {
+            int manaValue = ParseManaValue(_card.ManaCost);
+            int power = int.TryParse(_card.Power, out int p) ? p : 0;
+            int toughness = int.TryParse(_card.Toughness, out int t) ? t : 0;
+
+            CartItemDTO cartItem = new CartItemDTO
+            {
+                CardId = _card.Id,
+                CardName = _card.Name,
+                OriginalImageUrl = _card.OriginalImageUrl,
+                Colors = _card.Color,
+                TypeLine = _card.Type,
+                Rarity = _card.RarityCode, 
+                ManaValue = manaValue,
+                Power = power,
+                Toughness = toughness,
+                Artist = _card.Artist,
+            };
+            await CartService.AddToCartAsync(cartItem);
+        }
+    }
+    
+    private int ParseManaValue(string manaCost)
+    {
+        if (string.IsNullOrEmpty(manaCost))
+            return 0;
+        
+        int total = 0;
+        string[] parts = manaCost.Split(new[] { '{', '}' }, StringSplitOptions.RemoveEmptyEntries);
+
+        foreach (string part in parts)
+        {
+            if (int.TryParse(part, out int value))
+                total += value;
+            else if (!string.IsNullOrWhiteSpace(part))
+                total += 1; 
+        }
+
+        return total;
+    }
+}
